@@ -69,9 +69,19 @@ function record(s,q){const id=JSON.stringify([s.fixtureId,s.time,q.marketId,q.va
 }
 function paintSnapshot(){const out=$('replayOffers');out.replaceChildren();const s=sessions[Number($('replayMatch').value)];if(!s){out.append(el('p','等待导入授权来源的配对快照，暂无比赛与报价。'));return}
  out.append(el('h2',s.home+' VS '+s.away),el('p',s.league+' · '+s.score+' · '+(s.elapsed===null?'分钟未知':s.elapsed+'分钟')+' · '+s.status),el('small','历史采集：'+s.time+' · '+(s.valid?'文件质量标记通过（非独立认证）':'数据质量或状态不足，仅展示')));
+ const buckets={'胜平负':[],'让球':[],'总进球':[],'角球':[],'其他盘口':[]};
  for(const q of s.quotes.slice(0,300)){
-  const row=el('div');row.className='replay-row';row.append(el('span',q.market+' · '+q.value),el('b',q.price.toFixed(2)));const b=el('button',q.usable?'记录观察':q.suspended?'已暂停':'待核验');b.disabled=!q.usable;b.addEventListener('click',()=>record(s,q));row.append(b);out.append(row);
- }if(!s.quotes.length)out.append(el('p','无可显示报价。'));
+  const n=q.market.toLowerCase();
+  const category=/corner|角球/.test(n)?'角球':/handicap|spread|让球/.test(n)?'让球':/goals|over\/under|total|总进球/.test(n)?'总进球':/winner|match result|1x2|胜平负/.test(n)?'胜平负':'其他盘口';
+  buckets[category].push(q);
+ }
+ for(const [category,quotes] of Object.entries(buckets)){
+  const detail=el('details');detail.className='replay-card';detail.open=category==='胜平负';detail.append(el('summary',category+' · '+(quotes.length?quotes.length+'项':'未提供')));
+  for(const q of quotes){
+   const row=el('div');row.className='replay-row';row.append(el('span',q.market+' · '+q.value),el('b',q.price.toFixed(2)));const b=el('button',q.usable?'加入模拟单':q.suspended?'已暂停':'待核验');b.disabled=!q.usable;b.addEventListener('click',()=>root.PaperReview?.select(s,q));row.append(b);detail.append(row);
+  }
+  if(!quotes.length)detail.append(el('p','此来源快照未提供该类别数据。'));out.append(detail);
+ }
 }
 $('replayFiles').addEventListener('change',async e=>{
  const files=Array.from(e.target.files||[]);if(!files.length)return;if(files.length>30||files.some(f=>f.size>5*1024*1024))return $('replayStatus').textContent='每次最多30个、每个文件不超过5MB。';
