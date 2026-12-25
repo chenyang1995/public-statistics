@@ -18,7 +18,7 @@ function showTicket(){location.hash='paper'}
 function select(s,q){if(!q.usable)return;if(draft.length>=4)return alert('最多4个不同赛事');if(draft.some(l=>l.fixtureId===s.fixtureId))return alert('同一赛事已选择，请先移除旧报价');
  const leg={fixtureId:s.fixtureId,label:s.home+' VS '+s.away+' · '+q.market+' '+q.value,price:q.price,time:s.time};
  if(!validLeg(leg))return;draft.push(leg);count=draft.length;renderDraft();showTicket()}
-function renderDraft(){const target=$('paperSelected');target.replaceChildren();
+function renderDraft(){const target=$('paperSelected');target.replaceChildren();const link=$('rollingViewTicket');if(link)link.textContent='查看模拟注单 · '+draft.length+'项';
  if(!draft.length)target.append(node('p','暂无已选盘口。请从已导入且质量通过的真实历史快照中选择。'));
  draft.forEach((l,i)=>{const r=node('div');r.className='replay-row';r.append(node('span',l.label),node('b',l.price.toFixed(2)),button('×',()=>{draft.splice(i,1);count=Math.max(1,draft.length);renderDraft()}));target.append(r)});
  document.querySelectorAll('[data-paper-count]').forEach(b=>b.setAttribute('aria-selected',String(Number(b.dataset.paperCount)===count)));
