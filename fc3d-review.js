@@ -101,6 +101,7 @@ function renderSnapshot(s){
  [1,2,0].forEach((k,i)=>{metrics[i].querySelector('strong').textContent=(s.shapes[k]*100/s.draws.length).toFixed(1).replace(/\.0$/,'')+'%';metrics[i].querySelectorAll('small')[1].textContent=s.shapes[k]+'期'});
  $('digitRows').replaceChildren(...Array.from({length:10},(_,n)=>{const tr=node('tr','');for(const v of [n,...s.digits.map(col=>col[n])])tr.append(node('td',String(v)));return tr}));
  published=s.reference;paint();
+ root.dispatchEvent(new CustomEvent("fc3d-public-draws",{detail:s.draws}));
 }
 let sequence=0,latestSnapshot=null;
 async function refreshPublic(){
