@@ -1,5 +1,5 @@
 /* Local-only review of the user's pre-existing research records.
-   No candidate generation, no cash, no network, no data uploads. */
+   No candidate generation, no cash, no data uploads. Read-only public snapshot refresh. */
 (function(root){
 'use strict';
 const names=[['direct10','10注直选',10],['group10','10注组选',10],['direct100','100注',100],['direct500','500注',500],['hundreds5','百位5码',5]];
@@ -33,7 +33,26 @@ function validateReference(data){
  const hits=Object.fromEntries(names.map(([key])=>[key,previous.sets[key].includes(key==='group10'?sorted(previous.result):key==='hundreds5'?previous.result[0]:previous.result)]));
  return {current,previous:{...previous,hits},method:String(data.method||'')};
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={review,candidateSet,validateReference};return}
+
+/* Keep all public draw statistics and model reference in one validated snapshot.
+   GitHub Pages serves published files; it does not contact the lottery upstream. */
+function drawRow(r){
+ if(!r||typeof r.issue!=='string'||!/^\d{7}$/.test(r.issue)||typeof r.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||!Number.isFinite(Date.parse(r.date))||!Array.isArray(r.n)||r.n.length!==3||r.n.some(n=>!Number.isInteger(n)||n<0||n>9))return null;
+ return {issue:r.issue,date:r.date,n:r.n.slice()};
+}
+function validateSnapshot(data){
+ const reference=validateReference(data);if(!reference||!Array.isArray(data.recent30)||data.recent30.length!==30)return null;
+ const draws=data.recent30.map(drawRow);const latest=drawRow(data.latest_draw);
+ if(!latest||draws.some(r=>!r))return null;
+ if(draws.some((r,i)=>i>0&&(draws[i-1].issue<=r.issue||draws[i-1].date<=r.date)))return null;
+ if(latest.issue!==draws[0].issue||latest.date!==draws[0].date||latest.n.join('')!==draws[0].n.join('')||reference.previous.date!==latest.date)return null;
+ const official='https://www.swlc.net.cn/lottery/3d.html?issue='+latest.issue;
+ if(data.official_source!==official)return null;
+ const shapes=[0,0,0],digits=Array.from({length:3},()=>Array(10).fill(0));
+ for(const r of draws){shapes[new Set(r.n).size-1]++;r.n.forEach((v,i)=>digits[i][v]++)}
+ return {reference,latest,draws,official,shapes,digits};
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={review,candidateSet,validateReference,validateSnapshot};return}
 const $=id=>document.getElementById(id),node=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
 let rows=[],published=null;
 function renderSet(parent,key,label,values,open=false){
@@ -54,6 +73,54 @@ function paint(){
  const hist=$('threeMatchedHistory');hist.replaceChildren();for(const r of rows.slice(0,30)){const line=node('div','');line.className='replay-card';line.append(node('b','第'+r.issue+'期 · '+(r.result||'待核对')));line.append(node('p',names.filter(([key])=>r.sets[key]).map(([key,label])=>label+'：'+(r.result===null?'待核对':r.hit[key]?'命中':'未中')).join('；')));line.append(node('small','文件来源：'+r.source+'（未独立认证）'));hist.append(line)}if(!rows.length)hist.append(node('p','暂无新研究记录，不回填历史预测。'))
 }
 $('threeResearchFile').addEventListener('change',async ev=>{const f=ev.target.files?.[0];if(!f||f.size>5*1024*1024)return;try{rows=review(JSON.parse(await f.text()));$('threeResearchStatus').textContent='导入有效格式 '+rows.length+' 期 · 仅文件内容比对';paint()}catch{$('threeResearchStatus').textContent='读取失败，未更新。'}});
-paint();
-fetch('three-reference.json?v=6',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('reference unavailable');return r.json()}).then(data=>{published=validateReference(data);paint()}).catch(()=>{$('threeModelMeta').textContent='模型参考读取失败，请刷新。'});
+/* Re-fetch on initial load and every manual click. The stable page URL, local imports,
+   virtual tickets, and ledger remain untouched; only public snapshot views are replaced. */
+const drawHistory=$('drawHistory'),drawHost=$('three');
+const recentBall=drawHost.querySelector('[aria-label^="开奖结果 "]');
+const recentPanel=recentBall.parentElement;
+const statPanel=$('digitRows').closest('.panel');
+const refreshLine=node('p','');
+const refreshButton=node('button','手动刷新数据');refreshButton.type='button';refreshButton.className='action';
+const refreshStatus=node('small','正在读取已发布数据…');refreshStatus.setAttribute('aria-live','polite');
+refreshLine.append(refreshButton,document.createTextNode(' '),refreshStatus);recentPanel.append(refreshLine);
+function renderSnapshot(s){
+ const date=s.latest.date,issue=s.latest.issue;
+ recentPanel.querySelector('p.muted').textContent=date+' · 第'+issue+'期';
+ recentBall.setAttribute('aria-label','开奖结果 '+s.latest.n.join(''));
+ recentBall.replaceChildren(...s.latest.n.map(n=>{const b=node('span',String(n));b.className='ball';return b}));
+ const officialLink=recentPanel.querySelector('a');
+ const officialNote=officialLink.parentElement;
+ officialLink.href=s.official;
+ officialNote.replaceChildren(document.createTextNode('数据截至'+date+'，非实时。'),officialLink);
+ const tbody=drawHistory.querySelector('tbody');
+ const shapeLabels=['豹子','组三','组六'];
+ tbody.replaceChildren(...s.draws.map(r=>{const tr=node('tr','');for(const v of [r.issue,r.date.slice(5),r.n.join(''),shapeLabels[new Set(r.n).size-1]]){const td=node('td','');td.append(tr.children.length===2?node('strong',v):document.createTextNode(v));tr.append(td)}return tr}));
+ drawHistory.querySelector('small').textContent='历史公开开奖，仅供复盘。数据更新至'+date+'。';
+ statPanel.querySelector('p.muted').textContent='根据官方公开结果汇总：'+s.draws[s.draws.length-1].date+' 至 '+date;
+ const metrics=statPanel.querySelectorAll('.metric');
+ [1,2,0].forEach((k,i)=>{metrics[i].querySelector('strong').textContent=(s.shapes[k]*100/s.draws.length).toFixed(1).replace(/\.0$/,'')+'%';metrics[i].querySelectorAll('small')[1].textContent=s.shapes[k]+'期'});
+ $('digitRows').replaceChildren(...Array.from({length:10},(_,n)=>{const tr=node('tr','');for(const v of [n,...s.digits.map(col=>col[n])])tr.append(node('td',String(v)));return tr}));
+ published=s.reference;paint();
+}
+let sequence=0,latestSnapshot=null;
+async function refreshPublic(){
+ const id=++sequence;refreshButton.disabled=true;
+ refreshStatus.textContent='正在重新读取站点已发布数据…';
+ try{
+  const res=await fetch('three-reference.json?_refresh='+Date.now()+'-'+id,{cache:'no-store'});
+  if(!res.ok)throw Error('snapshot unavailable');
+  const next=validateSnapshot(await res.json());
+  if(id!==sequence)return;
+  if(!next)throw Error('snapshot invalid');
+  if(latestSnapshot&&(next.latest.issue<latestSnapshot.latest.issue||next.latest.date<latestSnapshot.latest.date))throw Error('snapshot older than displayed');
+  renderSnapshot(next);latestSnapshot=next;
+  refreshStatus.textContent='已重新读取 '+new Date().toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})+'（北京时间） · 数据截至 '+next.latest.date+' · 站点已发布快照，非触发官方采集';
+ }catch{
+  if(id!==sequence)return;
+  refreshStatus.textContent='读取失败或快照无效，保留上次显示；请稍后重试。';
+  if(!latestSnapshot&&!rows.length)$('threeModelMeta').textContent='模型参考读取失败，请手动刷新。';
+ }finally{if(id===sequence)refreshButton.disabled=false}
+}
+refreshButton.addEventListener('click',refreshPublic);
+paint();refreshPublic();
 })(globalThis);
