@@ -100,7 +100,7 @@ function renderSnapshot(s){
  const metrics=statPanel.querySelectorAll('.metric');
  [1,2,0].forEach((k,i)=>{metrics[i].querySelector('strong').textContent=(s.shapes[k]*100/s.draws.length).toFixed(1).replace(/\.0$/,'')+'%';metrics[i].querySelectorAll('small')[1].textContent=s.shapes[k]+'期'});
  $('digitRows').replaceChildren(...Array.from({length:10},(_,n)=>{const tr=node('tr','');for(const v of [n,...s.digits.map(col=>col[n])])tr.append(node('td',String(v)));return tr}));
- published=s.reference;paint();
+ published=s.reference;paint();paintTonight();
  root.dispatchEvent(new CustomEvent("fc3d-public-draws",{detail:s.draws}));
 }
 let sequence=0,latestSnapshot=null;
@@ -123,5 +123,16 @@ async function refreshPublic(){
  }finally{if(id===sequence)refreshButton.disabled=false}
 }
 refreshButton.addEventListener('click',refreshPublic);
-paint();refreshPublic();
+function paintTonight(){
+ const box=document.getElementById('tonightRecommend');if(!box||!published)return;
+ const r=published.current;
+ const grid=values=>'<div class="reference-grid">'+values.map(v=>'<b>'+v+'</b>').join('')+'</div>';
+ box.innerHTML='<h2>今晚推荐 · 第'+r.issue+'期</h2><p class="muted">'+r.date+' · 数据截至 '+r.data_through+' · 开奖前研究推荐</p><p><b>百位5码</b></p>'+grid(r.sets.hundreds5)+'<p><b>10注直选</b></p>'+grid(r.sets.direct10)+'<p id="tonightPaper" class="muted">正在读取模拟投入…</p>';
+ fetch('fc3d-paper.json?_refresh='+Date.now(),{cache:'no-store'}).then(res=>res.ok?res.json():Promise.reject()).then(doc=>{
+  const paper=document.getElementById('tonightPaper');if(!paper)return;
+  const rows=(doc&&doc.schema==='fc3d-paper-v1'&&Array.isArray(doc.records)?doc.records:[]).filter(x=>x&&x.issue===r.issue&&x.status==='pending'&&Number(x.stake)===100);
+  paper.textContent=rows.length?rows.map(x=>x.strategy+' 模拟 '+x.stake+' · 已冻结 '+String(x.locked_at).replace('T',' ').slice(0,16)).join('；')+'。固定金额，不追号。':'今晚模拟记录待写入。';
+ }).catch(()=>{const paper=document.getElementById('tonightPaper');if(paper)paper.textContent='模拟记录读取失败，推荐号码仍按已发布快照显示。'});
+}
+paint();refreshPublic();paintTonight();
 })(globalThis);
