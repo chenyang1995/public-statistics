@@ -118,9 +118,11 @@ function paintSnapshot(){
  board.append(meta,score,stamp);
  const buckets=Object.fromEntries(MARKET_LAYOUT.map(([key])=>[key,[]]));
  if(s)for(const q of s.quotes.slice(0,300))buckets[marketCategory(q.market)].push(q);
+ const direct=new Set(['胜平负 1X2','让球','总进球','角球','正确比分','双方进球']);
+ const more=el('details');more.className='rolling-more';more.append(el('summary','更多盘口（'+(MARKET_LAYOUT.length-direct.size)+'类）'));
  for(const [category,labels] of MARKET_LAYOUT){
-  const quotes=buckets[category];const detail=el('details');detail.className='rolling-market';detail.open=['胜平负 1X2','让球','总进球','角球'].includes(category);
-  detail.append(el('summary',category));
+  const quotes=buckets[category];const detail=el('section');detail.className='rolling-market';
+  const title=el('h3',category);title.className='market-title';detail.append(title);
   const grid=el('div');grid.className='quote-grid'+(labels.length===2?' cols-2':'');
   if(quotes.length){
    for(const q of quotes){
@@ -131,9 +133,9 @@ function paintSnapshot(){
   }else if(labels.length){
    for(const label of labels){const button=el('button');button.type='button';button.disabled=true;button.className='rolling-quote';button.append(el('span',label),el('b','—'));grid.append(button)}
   }else grid.append(el('small','暂无盘口'));
-  detail.append(grid);board.append(detail);
+  detail.append(grid);(direct.has(category)?board:more).append(detail);
  }
- out.append(board);
+ board.append(more);out.append(board);
 }
 $('rollingViewTicket').addEventListener('click',()=>{location.hash='paper'});
 $('replayFiles').addEventListener('change',async e=>{
