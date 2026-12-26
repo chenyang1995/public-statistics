@@ -50,12 +50,15 @@ function validateSnapshot(data){
  let source=official,sourceKind='official',sources=[official];
  if(data.official_source!==official){
   if(data.official_source!==null||data.source_kind!=='crosschecked_public'||!Array.isArray(data.source_evidence)||data.source_evidence.length!==2)return null;
-  const publishers={'www.swlc.net.cn':'swlc.net.cn','appsh.swlc.net.cn':'swlc.net.cn','www.cwl.gov.cn':'cwl.gov.cn','cwl.gov.cn':'cwl.gov.cn','www.jslottery.com':'jslottery.com','jslottery.com':'jslottery.com','caipiao.eastmoney.com':'eastmoney.com'};
+  const publishers={'www.swlc.net.cn':'swlc.net.cn','appsh.swlc.net.cn':'swlc.net.cn','www.cwl.gov.cn':'cwl.gov.cn','cwl.gov.cn':'cwl.gov.cn','www.jslottery.com':'jslottery.com','jslottery.com':'jslottery.com','caipiao.eastmoney.com':'eastmoney.com','www.19981.com':'19981.com','19981.com':'19981.com','www.9011.com.cn':'9011.com.cn','9011.com.cn':'9011.com.cn','fjfc.uplottery.com.cn':'uplottery.com.cn'};
   const seen=new Set();sources=[];
   for(const raw of data.source_evidence){
    const row=drawRow(raw);if(!row||row.issue!==latest.issue||row.date!==latest.date||row.n.join('')!==latest.n.join('')||typeof raw.url!=='string')return null;
    let u;try{u=new URL(raw.url)}catch{return null}
    const publisher=publishers[u.hostname];
+   if(publisher==='19981.com'&&!/^\/tools\/lottery\/fc3d\/(history|draw\/\d{7})$/.test(u.pathname))return null;
+   if(publisher==='9011.com.cn'&&!/^\/lottery\/fc3d(\/\d{7}|\/)?$/.test(u.pathname))return null;
+   if(publisher==='uplottery.com.cn'&&(u.pathname!=='/kjgg.php'||u.searchParams.get('type')!=='fc3d'))return null;
    if(!publisher||!Object.hasOwn(publishers,u.hostname)||u.protocol!=='https:'||u.username||u.password||u.port||u.hash||seen.has(publisher))return null;
    seen.add(publisher);sources.push(u.href);
   }
