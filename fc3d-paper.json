@@ -1,1 +1,59 @@
-{"schema":"fc3d-paper-v1","initial":1000,"stake":100,"note":"固定每项模拟 100，不追号、不翻倍。仅研究记录。","records":[{"id":"2026345-hundreds5","issue":"2026345","date":"2026-12-25","strategy":"百位5码","picks":["0","1","2","8","9"],"stake":100,"locked_at":"2026-12-25T16:30:00+08:00","cutoff":"2026-12-25T21:00:00+08:00","status":"pending","source":"historical-position-v1 · 数据截至2026-12-24"},{"id":"2026345-direct10","issue":"2026345","date":"2026-12-25","strategy":"10注直选","picks":["056","146","285","362","449","560","671","727","853","934"],"stake":100,"locked_at":"2026-12-25T16:30:00+08:00","cutoff":"2026-12-25T21:00:00+08:00","status":"pending","source":"historical-position-v1 · 数据截至2026-12-24"}]}
+{
+  "schema": "fc3d-paper-v1",
+  "initial": 1000,
+  "stake": 100,
+  "note": "固定每项模拟 100，不追号、不翻倍。仅研究记录。",
+  "records": [
+    {
+      "id": "2026345-hundreds5",
+      "issue": "2026345",
+      "date": "2026-12-25",
+      "strategy": "百位5码",
+      "picks": [
+        "0",
+        "1",
+        "2",
+        "8",
+        "9"
+      ],
+      "stake": 100,
+      "locked_at": "2026-12-25T16:30:00+08:00",
+      "cutoff": "2026-12-25T21:00:00+08:00",
+      "status": "settled",
+      "source": "historical-position-v1 · 数据截至2026-12-24",
+      "result": "353",
+      "hit": false,
+      "settled_at": "2026-12-26T11:48:19+08:00",
+      "official_source": "https://www.swlc.net.cn/lottery/3d.html?issue=2026345",
+      "settlement_note": "仅历史虚拟覆盖核对，不计算实际奖金"
+    },
+    {
+      "id": "2026345-direct10",
+      "issue": "2026345",
+      "date": "2026-12-25",
+      "strategy": "10注直选",
+      "picks": [
+        "056",
+        "146",
+        "285",
+        "362",
+        "449",
+        "560",
+        "671",
+        "727",
+        "853",
+        "934"
+      ],
+      "stake": 100,
+      "locked_at": "2026-12-25T16:30:00+08:00",
+      "cutoff": "2026-12-25T21:00:00+08:00",
+      "status": "settled",
+      "source": "historical-position-v1 · 数据截至2026-12-24",
+      "result": "353",
+      "hit": false,
+      "settled_at": "2026-12-26T11:48:19+08:00",
+      "official_source": "https://www.swlc.net.cn/lottery/3d.html?issue=2026345",
+      "settlement_note": "仅历史虚拟覆盖核对，不计算实际奖金"
+    }
+  ]
+}
