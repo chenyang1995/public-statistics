@@ -47,10 +47,23 @@ function validateSnapshot(data){
  if(draws.some((r,i)=>i>0&&(draws[i-1].issue<=r.issue||draws[i-1].date<=r.date)))return null;
  if(latest.issue!==draws[0].issue||latest.date!==draws[0].date||latest.n.join('')!==draws[0].n.join('')||reference.previous.date!==latest.date)return null;
  const official='https://www.swlc.net.cn/lottery/3d.html?issue='+latest.issue;
- if(data.official_source!==official)return null;
+ let source=official,sourceKind='official',sources=[official];
+ if(data.official_source!==official){
+  if(data.official_source!==null||data.source_kind!=='crosschecked_public'||!Array.isArray(data.source_evidence)||data.source_evidence.length!==2)return null;
+  const publishers={'www.swlc.net.cn':'swlc.net.cn','appsh.swlc.net.cn':'swlc.net.cn','www.cwl.gov.cn':'cwl.gov.cn','cwl.gov.cn':'cwl.gov.cn','www.jslottery.com':'jslottery.com','jslottery.com':'jslottery.com','caipiao.eastmoney.com':'eastmoney.com'};
+  const seen=new Set();sources=[];
+  for(const raw of data.source_evidence){
+   const row=drawRow(raw);if(!row||row.issue!==latest.issue||row.date!==latest.date||row.n.join('')!==latest.n.join('')||typeof raw.url!=='string')return null;
+   let u;try{u=new URL(raw.url)}catch{return null}
+   const publisher=publishers[u.hostname];
+   if(!publisher||!Object.hasOwn(publishers,u.hostname)||u.protocol!=='https:'||u.username||u.password||u.port||u.hash||seen.has(publisher))return null;
+   seen.add(publisher);sources.push(u.href);
+  }
+  source=sources[0];sourceKind='crosschecked_public';
+ }
  const shapes=[0,0,0],digits=Array.from({length:3},()=>Array(10).fill(0));
  for(const r of draws){shapes[new Set(r.n).size-1]++;r.n.forEach((v,i)=>digits[i][v]++)}
- return {reference,latest,draws,official,shapes,digits};
+ return {reference,latest,draws,official:source,sourceKind,sources,shapes,digits};
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={review,candidateSet,validateReference,validateSnapshot};return}
 const $=id=>document.getElementById(id),node=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
@@ -91,12 +104,14 @@ function renderSnapshot(s){
  const officialLink=recentPanel.querySelector('a');
  const officialNote=officialLink.parentElement;
  officialLink.href=s.official;
- officialNote.replaceChildren(document.createTextNode('数据截至'+date+'，非实时。'),officialLink);
+ officialLink.textContent=s.sourceKind==='crosschecked_public'?'查看公开来源一':'查看上海福彩官方原始公告';
+ officialNote.replaceChildren(document.createTextNode('数据截至'+date+'，非实时。'+(s.sourceKind==='crosschecked_public'?'双源公开核对，非官方确认。':'')),officialLink);
+ if(s.sourceKind==='crosschecked_public'){const second=officialLink.cloneNode(true);second.href=s.sources[1];second.textContent='查看公开来源二';officialNote.append(document.createTextNode(' · '),second);}
  const tbody=drawHistory.querySelector('tbody');
  const shapeLabels=['豹子','组三','组六'];
  tbody.replaceChildren(...s.draws.map(r=>{const tr=node('tr','');for(const v of [r.issue,r.date.slice(5),r.n.join(''),shapeLabels[new Set(r.n).size-1]]){const td=node('td','');td.append(tr.children.length===2?node('strong',v):document.createTextNode(v));tr.append(td)}return tr}));
  drawHistory.querySelector('small').textContent='历史公开开奖，仅供复盘。数据更新至'+date+'。';
- statPanel.querySelector('p.muted').textContent='根据官方公开结果汇总：'+s.draws[s.draws.length-1].date+' 至 '+date;
+ statPanel.querySelector('p.muted').textContent=(s.sourceKind==='crosschecked_public'?'根据公开双源核对结果汇总：':'根据官方公开结果汇总：')+s.draws[s.draws.length-1].date+' 至 '+date;
  const metrics=statPanel.querySelectorAll('.metric');
  [1,2,0].forEach((k,i)=>{metrics[i].querySelector('strong').textContent=(s.shapes[k]*100/s.draws.length).toFixed(1).replace(/\.0$/,'')+'%';metrics[i].querySelectorAll('small')[1].textContent=s.shapes[k]+'期'});
  $('digitRows').replaceChildren(...Array.from({length:10},(_,n)=>{const tr=node('tr','');for(const v of [n,...s.digits.map(col=>col[n])])tr.append(node('td',String(v)));return tr}));
